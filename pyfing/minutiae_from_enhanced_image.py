@@ -67,18 +67,38 @@ class SbmexParameters(MinutiaExtractionFromEnhancedImageParameters):
     """
     Parameters for the SBMEX minutia extraction algorithm.    
     """
-    binarization_threshold: int = 0
-    minimum_background_distance: int = 10
-    minimum_tracking_distance: int = 5
-    maximum_tracking_distance: int = 20
-    detection_method: str = "Merge"
-    merge_max_distance: int = 6
-    merge_max_direction_difference: float = np.pi/6
-    unpaired_minutiae_penalty: float = 0.5
-    valley_minutiae_correction: float = 3
-    minutiae_cluster_sigma: float = 11
-    minutiae_decay_base: float = 0.5
-    minutia_quality_threshold: float = 0.3
+
+    def __init__(self, binarization_threshold: int = 0, minimum_background_distance: int = 10, minimum_tracking_distance: int = 5, maximum_tracking_distance: int = 20, 
+                 detection_method: str = "Merge", merge_max_distance: int = 6, merge_max_direction_difference: float = np.pi/6, unpaired_minutiae_penalty: float = 0.5, 
+                 valley_minutiae_correction: float = 3, minutiae_cluster_sigma: float = 11, minutiae_decay_base: float = 0.5, minutia_quality_threshold: float = 0.3):
+        """Initializes the SBMEX parameters with default values or user-provided values.
+
+        Args:
+            binarization_threshold (int): Threshold for binarizing the enhanced image. Default is 0.
+            minimum_background_distance (int): Minimum distance from the background for valid minutiae. Default is 10 pixels.
+            minimum_tracking_distance (int): Minimum distance to follow a ridge before considering it for direction computation. Default is 5 pixels.
+            maximum_tracking_distance (int): Maximum distance to follow a ridge before stopping the tracking. Default is 20 pixels.
+            detection_method (str): Method for minutiae detection. Options are "Ridges", "Valleys", or "Merge". Default is "Merge".
+            merge_max_distance (int): Maximum distance for merging ridge and valley minutiae. Default is 6 pixels.
+            merge_max_direction_difference (float): Maximum direction difference (in radians) for merging ridge and valley minutiae. Default is π/6.
+            unpaired_minutiae_penalty (float): Penalty factor for unpaired minutiae when merging ridge and valley minutiae. Default is 0.5.
+            valley_minutiae_correction (float): Correction distance for valley minutiae. Default is 3 pixels.
+            minutiae_cluster_sigma (float): Sigma value for Gaussian decay of minutiae quality in clusters. Default is 11 pixels.
+            minutiae_decay_base (float): Base for exponential decay of minutiae quality in clusters. Default is 0.5.
+            minutia_quality_threshold (float): Minimum quality threshold for minutiae to be retained in the final output. Default is 0.3.
+        """
+        self.binarization_threshold = binarization_threshold
+        self.minimum_background_distance = minimum_background_distance
+        self.minimum_tracking_distance = minimum_tracking_distance
+        self.maximum_tracking_distance = maximum_tracking_distance
+        self.detection_method = detection_method
+        self.merge_max_distance = merge_max_distance
+        self.merge_max_direction_difference = merge_max_direction_difference
+        self.unpaired_minutiae_penalty = unpaired_minutiae_penalty
+        self.valley_minutiae_correction = valley_minutiae_correction
+        self.minutiae_cluster_sigma = minutiae_cluster_sigma
+        self.minutiae_decay_base = minutiae_decay_base
+        self.minutia_quality_threshold = minutia_quality_threshold
 
 
 class Sbmex(MinutiaExtractionFromEnhancedImageAlgorithm):
@@ -228,7 +248,7 @@ class Sbmex(MinutiaExtractionFromEnhancedImageAlgorithm):
         _, binarized_image = cv.threshold(image, params.binarization_threshold, 255, cv.THRESH_BINARY)
         mask_distance = cv.distanceTransform(cv.copyMakeBorder(mask, 1, 1, 1, 1, cv.BORDER_CONSTANT), cv.DIST_C, 3)[1:-1,1:-1]
 
-        if params.detection_method in ["Ridges", "Merge", "Merge1"]:
+        if params.detection_method in ["Ridges", "Merge"]:
             binarized_image_ridges = cv.bitwise_and(binarized_image, mask)
             if intermediate_results is not None: 
                 intermediate_results.append((binarized_image_ridges, 'Binarized image (ridges)'))
@@ -238,7 +258,7 @@ class Sbmex(MinutiaExtractionFromEnhancedImageAlgorithm):
         else:
             ridge_minutiae = []
 
-        if params.detection_method in ["Valleys", "Merge", "Merge1"]:
+        if params.detection_method in ["Valleys", "Merge"]:
             binarized_image_valleys = cv.bitwise_and(cv.bitwise_not(binarized_image), mask)
             if intermediate_results is not None: 
                 intermediate_results.append((binarized_image_valleys, 'Binarized image (valleys)'))

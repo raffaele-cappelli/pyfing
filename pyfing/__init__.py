@@ -11,4 +11,4 @@ from .enhancement import EnhancementAlgorithm, EnhancementParameters, Gbfen, Gbf
 from .minutiae_end_to_end import EndToEndMinutiaExtractionAlgorithm, EndToEndMinutiaExtractionParameters, Leader, LeaderParameters
 from .minutiae_from_enhanced_image import MinutiaExtractionFromEnhancedImageAlgorithm, MinutiaExtractionFromEnhancedImageParameters, Sbmex, SbmexParameters
 
-__version__ = "0.7.3"
+__version__ = "0.7.4"

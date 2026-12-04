@@ -48,14 +48,14 @@ def load_sd27_test_db(image_path, gt_path, db_name, include_orientations_and_dpi
     border_gt = 8
     db = []
     for index in range(len(img_paths)):
-        fields = _read_nist_file(img_paths[index])
+        fields = _read_nist_file(img_paths[index])[1]
         w_input = int(fields["13.006"][0][0])
         h_input = int(fields["13.007"][0][0])
         img = np.frombuffer(fields["13.999"], np.uint8).reshape(h_input, w_input)
         img_name = img_paths[index][-11:-7]
         gt_mask, gt_orientations = _load_sd27_orientations(f"{gt_path}/OF_manual/{img_name}.txt", border_gt)
         mask = _create_pixelwise_foreground(gt_mask, 16)
-        fields_min = _read_nist_file(img_paths[index][:-5]+"I.LFF")
+        fields_min = _read_nist_file(img_paths[index][:-5]+"I.LFF")[1]
         minutiae = [_parse_minutia(xyd, q, t) for _, xyd, q, t in fields_min['9.012']]
         t = [img, mask]
         if include_orientations_and_dpi:

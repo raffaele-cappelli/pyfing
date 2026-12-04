@@ -39,8 +39,9 @@ def load_sd302_latent_db(folder_path, include_limited_value = False, include_no_
     db = []
     for file_path in Path(folder_path).rglob('*.lffs'):
         n = _read_nist_file(str(file_path))
+        n1, n2, n9, n13 = n
         try:
-            value = n.get('9.353')[0][0]
+            value = n9.get('9.353')[0][0]
         except (TypeError, IndexError, AttributeError) as err:
             raise ValueError(f"Invalid or missing field '9.353'") from err
         if value not in V_FLAGS:
@@ -48,18 +49,18 @@ def load_sd302_latent_db(folder_path, include_limited_value = False, include_no_
         if not V_FLAGS[value]:
             continue
 
-        image_array = np.frombuffer(n['13.999'], dtype=np.uint8)
+        image_array = np.frombuffer(n13['13.999'], dtype=np.uint8)
         f = cv.imdecode(image_array, cv.IMREAD_GRAYSCALE)
         f = cv.resize(f, None, None, 0.5, 0.5, interpolation=cv.INTER_CUBIC) # resize to 500 dpi resolution
-        if (n['13.009'], n['13.010']) != ([['1000']], [['1000']]):
-            raise ValueError(f"Unexpected resolution: {(n['13.009'], n['13.010'])}")
-        roi_field = n['9.300'][0]        
+        if (n13['13.009'], n13['13.010']) != ([['1000']], [['1000']]):
+            raise ValueError(f"Unexpected resolution: {(n13['13.009'], n13['13.010'])}")
+        roi_field = n9['9.300'][0]        
         if roi_field[2:4] != ['0', '0']:
             raise ValueError(f"Unexpected ROI origin: {roi_field}")
-        if "9.331" not in n:
+        if "9.331" not in n9:
             minutiae = []
         else:
-            minutiae = [_parse_minutia(x) for x in n["9.331"]]
+            minutiae = [_parse_minutia(x) for x in n9["9.331"]]
 
         # Segmentation mask from ROI
         if len(roi_field) != 5:
@@ -69,10 +70,10 @@ def load_sd302_latent_db(folder_path, include_limited_value = False, include_no_
         x_min, y_min = pts.min(axis=(0, 1))
         mask = np.zeros_like(f)            
         cv.fillPoly(mask, [pts], 255)
-        if "9.308" in n and n.get("9.309") in [ [['20', 'UNC']], [['20', 'UNC', '20', 'UNC']] ]:
+        if "9.308" in n9 and n9.get("9.309") in [ [['20', 'UNC']], [['20', 'UNC', '20', 'UNC']] ]:
             # Improve segmentation mask with quality mask (background/non-background blocks)
             block_size = 4 # 8 @ 1000 dpi, 4 @ 500 dpi
-            gr = np.array([[255 if c != "0" else 0 for c in riga[0]] for riga in n['9.308']], dtype=np.uint8)
+            gr = np.array([[255 if c != "0" else 0 for c in riga[0]] for riga in n9['9.308']], dtype=np.uint8)
             h_f, w_f = f.shape[:2]
             mask1 = np.repeat(np.repeat(gr, block_size, axis=0), block_size, axis=1)
             h_m, w_m = mask1.shape
@@ -99,9 +100,10 @@ def load_sd302_exemplar_db(folder_path):
     db = []
     for file_path in Path(folder_path).rglob('*.irr'):
         n = _read_nist_file(str(file_path))
-        image_array = np.frombuffer(n['14.999'], dtype=np.uint8)
+        n1, n2, n9, n14 = n
+        image_array = np.frombuffer(n14['14.999'], dtype=np.uint8)
         f = cv.imdecode(image_array, cv.IMREAD_GRAYSCALE)        
-        resolution = (n['14.009'], n['14.010'])
+        resolution = (n14['14.009'], n14['14.010'])
         if resolution == ([['1000']], [['1000']]):        
             f = cv.resize(f, None, None, 0.5, 0.5, interpolation=cv.INTER_CUBIC) # resize to 500 dpi resolution
             original_resolution = 1000            
@@ -109,7 +111,7 @@ def load_sd302_exemplar_db(folder_path):
             original_resolution = 500
         else:
             raise ValueError(f"Unexpected resolution {resolution}")
-        minutiae = [_parse_minutia(x) for x in n["9.331"]]
+        minutiae = [_parse_minutia(x) for x in n9["9.331"]]
         db.append((f, minutiae, file_path.name, original_resolution))
     return db
 

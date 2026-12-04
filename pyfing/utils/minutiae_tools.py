@@ -303,7 +303,7 @@ def compute_minutiae_extraction_accuracy_ex(
     max_workers: int = 4,
     n_bootstrap: int = 1000,
     bootstrap_seed: int | None = None
-) -> tuple[MinutiaeExtractionAccuracy, list[tuple[float, float, float, float]], tuple[float, float]]:
+) -> tuple[MinutiaeExtractionAccuracy, list[tuple[float, float, float, float]], tuple[float, float] | None]:
 
     """
     Computes the optimal minutiae extraction accuracy by dynamically finding
@@ -323,7 +323,7 @@ def compute_minutiae_extraction_accuracy_ex(
     - max_direction_difference: Maximum direction difference for matching minutiae.
     - max_workers: Number of parallel workers for processing images.
     - n_bootstrap: Number of bootstrap samples for confidence interval estimation.
-    - bootstrap_seed: Random seed for reproducibility of bootstrap sampling.
+    - bootstrap_seed: Random seed for reproducibility of bootstrap sampling (None to avoid bootstrap).
     Returns a tuple containing:
     - best: MinutiaeExtractionAccuracy object with the best metrics and threshold.
     - pr_values: List of tuples (threshold, precision, recall, f1_score)
@@ -389,10 +389,10 @@ def compute_minutiae_extraction_accuracy_ex(
             best_idx = i
 
     # 4. Bootstrap confidence interval for F1 at the optimal threshold (best_idx is fixed)
-    rng = np.random.default_rng(bootstrap_seed)
-    f1_ci = _bootstrap_f1_ci(
-        tp_per_image[:, best_idx], fp_per_image[:, best_idx], n_gt_per_image,
-        n_bootstrap=n_bootstrap, rng=rng
-    )
+    if n_bootstrap is not None:
+        rng = np.random.default_rng(bootstrap_seed)
+        f1_ci = _bootstrap_f1_ci(tp_per_image[:, best_idx], fp_per_image[:, best_idx], n_gt_per_image, n_bootstrap=n_bootstrap, rng=rng)
+    else:
+        f1_ci = None
 
     return best, pr_values, f1_ci

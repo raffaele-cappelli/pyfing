@@ -20,8 +20,14 @@ _NIST_TAGS = {
     '2.006': ('Send Copy To', ''),
     '2.010': ('Criminal Reference Number', ''),
     '2.011': ('Other Reference Number', ''),
+    '2.012': ('Latent Case Number', ''),
     '2.034': ('Aliases', ''),
     '2.074': ('FGP', ''),
+    '2.1401': ('Case Description', ''),
+    '2.1402': ('Case Name', ''),
+    '2.1403': ('Image Number', ''),
+    '2.1404': ('Impression Letter', ''),
+    '2.1406': ('Source Transaction Reference', ''),
 
     # Type-9 Minutiae Data Record (legacy + EFS)
     '9.001': ('Logical Record Length', ''),
@@ -69,6 +75,9 @@ _NIST_TAGS = {
     '9.349': ('No Ridge Edge Features Present', ''),
     '9.350': ('EFS Method Of Feature Detection', ''),
     '9.353': ('EFS Examiner Analysis Assessment', ''),
+    '9.361': ('Corresponding Points or Features', ''),
+    '9.362': ('Examiner Comparison Determination', ''),
+    '9.363': ('Relative Rotation of Corresponding Print', ''),
 
     # Type-13 Variable-resolution Latent Image Record
     '13.001': ('Logical Record Length', ''),
@@ -106,10 +115,12 @@ _NIST_TAGS = {
     '14.999': ('Image Data', 'EB')
 }
 
+_LOGICAL_RECORD_LENGTH_TAGS = { '1.001', '2.001', '9.001', '13.001', '14.001' }
+
 
 def _read_nist_file(path):
     _separators = 0x1C, 0x1D, 0x1E, 0x1F
-    _sep_record, _sep_field, _sep_subfield, _sep_item = _separators
+    _sep_record, _sep_field, _sep_subfield, _sep_item = _separators    
     _MAX_FIELD_LENGTH = 1000
     
     def _find_first_index_in_set(s, byte_set, start_index):
@@ -120,9 +131,13 @@ def _read_nist_file(path):
     
     with open(path, 'rb') as f:
         content = f.read()
+    records = []
     fields = {}
     index = 0
+    current_record_start_index = 0
+    current_record_length = None
     while index < len(content):
+        end_of_record = False
         end_of_tag = content.find(b':', index)
         if end_of_tag == -1:
             raise Exception(f"End of tag not found starting from index {index}")
@@ -130,10 +145,15 @@ def _read_nist_file(path):
         index = end_of_tag + 1
         tag_name, field_type = _NIST_TAGS[tag]
         if "EB" in field_type: # binary field (must be at the end of record and of file!)
-            if content[-1] != _sep_record:
-                raise Exception(f"Sep {_sep_record} not found at the end of file")
-            field = content[index:-1]
-            index = len(content)
+            if current_record_length is None:
+                raise Exception(f"Binary field {tag} found while no logical record length is defined")
+            if current_record_start_index + current_record_length > len(content):
+                raise Exception(f"Binary field {tag} length {current_record_length} exceeds file length")
+            field = content[index:current_record_start_index+current_record_length-1] # current_record_length includes the separator at the end of the record
+            index = current_record_start_index + current_record_length
+            if content[index-1] != _sep_record:
+                raise Exception(f"Sep {_sep_record} not found at the end of binary field {tag} at index {index}")
+            end_of_record = True
         else: # text field
             field = []
             current_items = []
@@ -149,6 +169,23 @@ def _read_nist_file(path):
                 if sep != _sep_item: # end of the current subfield
                     field.append(current_items)
                     current_items = []
-        fields[tag] = field
-    return fields
+            if sep == _sep_record:
+                end_of_record = True
+            elif tag in _LOGICAL_RECORD_LENGTH_TAGS:
+                if current_record_length is not None:
+                    raise Exception(f"Logical record length tag {tag} found while another logical record is still open")
+                current_record_length = int(field[0][0])
 
+        if tag in fields:
+            print(f"Warning: {path} - Duplicate tag {tag} found in the same record")
+            tag += "_duplicate"
+        fields[tag] = field
+        if end_of_record:                        
+            records.append(fields)
+            fields = {}
+            current_record_start_index = index        
+            current_record_length = None
+
+    if fields:
+        raise Exception(f"Unclosed record found at the end of file with fields: {fields}")
+    return records
